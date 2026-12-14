@@ -15,6 +15,18 @@
       <input type="file" id="fileInput" accept="application/pdf" hidden />
       <span id="fileName" class="file-name">No file loaded</span>
     </div>
+
+    <div class="toolbar-group">
+      <button id="prevPageBtn" class="btn" disabled>Prev</button>
+      <span id="pageInfo" class="info-text">0 / 0</span>
+      <button id="nextPageBtn" class="btn" disabled>Next</button>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="zoomOutBtn" class="btn" disabled>-</button>
+      <span id="zoomInfo" class="info-text">125%</span>
+      <button id="zoomInBtn" class="btn" disabled>+</button>
+    </div>
   </header>
 
   <main class="workspace">
