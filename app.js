@@ -5,6 +5,12 @@ const state = {
   pdfDoc: null,
   currentPage: 1,
   scale: 1.25,
+  tool: "select",
+  // Normalized (0..1) annotations keyed by page number
+  annotations: {},
+  isDrawingHighlight: false,
+  highlightStart: null,
+  draftHighlight: null,
 };
 
 const fileInput = document.getElementById("fileInput");
@@ -13,6 +19,8 @@ const emptyState = document.getElementById("emptyState");
 const canvasWrapper = document.getElementById("canvasWrapper");
 const pdfCanvas = document.getElementById("pdfCanvas");
 const ctx = pdfCanvas.getContext("2d");
+const overlayCanvas = document.getElementById("overlayCanvas");
+const overlayCtx = overlayCanvas.getContext("2d");
 
 const prevPageBtn = document.getElementById("prevPageBtn");
 const nextPageBtn = document.getElementById("nextPageBtn");
@@ -20,6 +28,11 @@ const pageInfoEl = document.getElementById("pageInfo");
 const zoomOutBtn = document.getElementById("zoomOutBtn");
 const zoomInBtn = document.getElementById("zoomInBtn");
 const zoomInfoEl = document.getElementById("zoomInfo");
+const toolSelectBtn = document.getElementById("toolSelectBtn");
+const toolTextBtn = document.getElementById("toolTextBtn");
+const toolHighlightBtn = document.getElementById("toolHighlightBtn");
+const undoBtn = document.getElementById("undoBtn");
+const toolButtons = [toolSelectBtn, toolTextBtn, toolHighlightBtn];
 
 fileInput.addEventListener("change", async (e) => {
   const file = e.target.files[0];
@@ -65,6 +78,92 @@ zoomInBtn.addEventListener("click", async () => {
   await renderPage(state.currentPage);
 });
 
+function getPageAnnotations(pageNumber = state.currentPage) {
+  if (!state.annotations[pageNumber]) {
+    state.annotations[pageNumber] = [];
+  }
+  return state.annotations[pageNumber];
+}
+
+toolButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.tool = btn.dataset.tool;
+    toolButtons.forEach((b) => b.classList.toggle("active", b === btn));
+    overlayCanvas.className = "";
+    if (state.tool === "text") overlayCanvas.classList.add("tool-text");
+    if (state.tool === "highlight") overlayCanvas.classList.add("tool-highlight");
+  });
+});
+
+undoBtn.addEventListener("click", () => {
+  const list = getPageAnnotations();
+  if (list.length === 0) return;
+  list.pop();
+  updateControls();
+  renderOverlay();
+});
+
+overlayCanvas.addEventListener("mousedown", (e) => {
+  if (!state.pdfDoc) return;
+  const rect = overlayCanvas.getBoundingClientRect();
+  const normX = (e.clientX - rect.left) / rect.width;
+  const normY = (e.clientY - rect.top) / rect.height;
+
+  if (state.tool === "text") {
+    const text = window.prompt("Enter annotation text:");
+    if (text && text.trim()) {
+      getPageAnnotations().push({
+        type: "text",
+        x: normX,
+        y: normY,
+        text: text.trim(),
+        fontSize: 16,
+        color: "#1d4ed8",
+      });
+      updateControls();
+      renderOverlay();
+    }
+    return;
+  }
+
+  if (state.tool === "highlight") {
+    state.isDrawingHighlight = true;
+    state.highlightStart = { x: normX, y: normY };
+    state.draftHighlight = { x: normX, y: normY, w: 0, h: 0 };
+  }
+});
+
+overlayCanvas.addEventListener("mousemove", (e) => {
+  if (!state.isDrawingHighlight || !state.highlightStart) return;
+  const rect = overlayCanvas.getBoundingClientRect();
+  const normX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  const normY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+
+  state.draftHighlight = {
+    x: Math.min(state.highlightStart.x, normX),
+    y: Math.min(state.highlightStart.y, normY),
+    w: Math.abs(normX - state.highlightStart.x),
+    h: Math.abs(normY - state.highlightStart.y),
+  };
+  renderOverlay();
+});
+
+window.addEventListener("mouseup", () => {
+  if (!state.isDrawingHighlight) return;
+  state.isDrawingHighlight = false;
+  if (state.draftHighlight && state.draftHighlight.w > 0.005 && state.draftHighlight.h > 0.005) {
+    getPageAnnotations().push({
+      type: "highlight",
+      ...state.draftHighlight,
+      color: "rgba(250, 204, 21, 0.4)",
+    });
+    updateControls();
+  }
+  state.highlightStart = null;
+  state.draftHighlight = null;
+  renderOverlay();
+});
+
 function updateControls() {
   const hasDoc = Boolean(state.pdfDoc);
   const total = hasDoc ? state.pdfDoc.numPages : 0;
@@ -76,6 +175,10 @@ function updateControls() {
   nextPageBtn.disabled = !hasDoc || state.currentPage >= total;
   zoomOutBtn.disabled = !hasDoc || state.scale <= 0.5;
   zoomInBtn.disabled = !hasDoc || state.scale >= 2.5;
+  toolButtons.forEach((btn) => {
+    btn.disabled = !hasDoc;
+  });
+  undoBtn.disabled = !hasDoc || getPageAnnotations().length === 0;
 }
 
 async function renderPage(pageNumber) {
@@ -90,10 +193,47 @@ async function renderPage(pageNumber) {
   pdfCanvas.style.width = `${viewport.width}px`;
   pdfCanvas.style.height = `${viewport.height}px`;
 
+  overlayCanvas.width = Math.floor(viewport.width * dpr);
+  overlayCanvas.height = Math.floor(viewport.height * dpr);
+  overlayCanvas.style.width = `${viewport.width}px`;
+  overlayCanvas.style.height = `${viewport.height}px`;
+
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   await page.render({
     canvasContext: ctx,
     viewport,
   }).promise;
+
+  renderOverlay();
+}
+
+function renderOverlay() {
+  const width = parseFloat(overlayCanvas.style.width) || 0;
+  const height = parseFloat(overlayCanvas.style.height) || 0;
+  overlayCtx.clearRect(0, 0, width, height);
+
+  const list = getPageAnnotations();
+  for (const item of list) {
+    if (item.type === "highlight") {
+      overlayCtx.fillStyle = item.color;
+      overlayCtx.fillRect(item.x * width, item.y * height, item.w * width, item.h * height);
+    } else if (item.type === "text") {
+      overlayCtx.fillStyle = item.color;
+      overlayCtx.font = `${Math.round(item.fontSize * (state.scale / 1.25))}px system-ui, sans-serif`;
+      overlayCtx.textBaseline = "top";
+      overlayCtx.fillText(item.text, item.x * width, item.y * height);
+    }
+  }
+
+  if (state.draftHighlight) {
+    overlayCtx.fillStyle = "rgba(250, 204, 21, 0.35)";
+    overlayCtx.fillRect(
+      state.draftHighlight.x * width,
+      state.draftHighlight.y * height,
+      state.draftHighlight.w * width,
+      state.draftHighlight.h * height
+    );
+  }
 }

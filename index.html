@@ -27,6 +27,13 @@
       <span id="zoomInfo" class="info-text">125%</span>
       <button id="zoomInBtn" class="btn" disabled>+</button>
     </div>
+
+    <div class="toolbar-group">
+      <button id="toolSelectBtn" class="btn active" data-tool="select" disabled>Select</button>
+      <button id="toolTextBtn" class="btn" data-tool="text" disabled>Text</button>
+      <button id="toolHighlightBtn" class="btn" data-tool="highlight" disabled>Highlight</button>
+      <button id="undoBtn" class="btn" disabled>Undo</button>
+    </div>
   </header>
 
   <main class="workspace">
@@ -35,6 +42,7 @@
     </div>
     <div id="canvasWrapper" class="canvas-wrapper hidden">
       <canvas id="pdfCanvas"></canvas>
+      <canvas id="overlayCanvas"></canvas>
     </div>
   </main>
 
