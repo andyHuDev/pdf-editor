@@ -3,6 +3,8 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 const state = {
   pdfDoc: null,
+  pdfBytes: null,
+  originalFileName: "document.pdf",
   currentPage: 1,
   scale: 1.25,
   tool: "select",
@@ -35,6 +37,7 @@ const toolTextBtn = document.getElementById("toolTextBtn");
 const toolHighlightBtn = document.getElementById("toolHighlightBtn");
 const signBtn = document.getElementById("signBtn");
 const undoBtn = document.getElementById("undoBtn");
+const exportBtn = document.getElementById("exportBtn");
 const toolButtons = [toolSelectBtn, toolTextBtn, toolHighlightBtn];
 
 const signatureModal = document.getElementById("signatureModal");
@@ -50,9 +53,12 @@ fileInput.addEventListener("change", async (e) => {
   if (!file) return;
 
   fileNameEl.textContent = file.name;
+  state.originalFileName = file.name;
   const arrayBuffer = await file.arrayBuffer();
-  state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  state.pdfBytes = new Uint8Array(arrayBuffer);
+  state.pdfDoc = await pdfjsLib.getDocument({ data: state.pdfBytes.slice() }).promise;
   state.currentPage = 1;
+  state.annotations = {};
 
   emptyState.classList.add("hidden");
   canvasWrapper.classList.remove("hidden");
@@ -209,6 +215,7 @@ function updateControls() {
   });
   signBtn.disabled = !hasDoc;
   undoBtn.disabled = !hasDoc || getPageAnnotations().length === 0;
+  exportBtn.disabled = !hasDoc;
 }
 
 function findDraggableAnnotation(normX, normY) {
@@ -280,6 +287,69 @@ saveSigBtn.addEventListener("click", () => {
     renderOverlay();
   };
   img.src = dataUrl;
+});
+
+exportBtn.addEventListener("click", async () => {
+  if (!state.pdfBytes) return;
+
+  const pdfDoc = await PDFLib.PDFDocument.load(state.pdfBytes);
+  const pages = pdfDoc.getPages();
+  const font = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+
+  for (let i = 0; i < pages.length; i++) {
+    const page = pages[i];
+    const pageAnnotations = state.annotations[i + 1] || [];
+    const { width, height } = page.getSize();
+
+    for (const item of pageAnnotations) {
+      if (item.type === "highlight") {
+        const rectW = item.w * width;
+        const rectH = item.h * height;
+        const pdfX = item.x * width;
+        const pdfY = height - item.y * height - rectH;
+        page.drawRectangle({
+          x: pdfX,
+          y: pdfY,
+          width: rectW,
+          height: rectH,
+          color: PDFLib.rgb(0.98, 0.8, 0.08),
+          opacity: 0.4,
+        });
+      } else if (item.type === "text") {
+        const fontSize = 14;
+        const pdfX = item.x * width;
+        const pdfY = height - item.y * height - fontSize;
+        page.drawText(item.text, {
+          x: pdfX,
+          y: pdfY,
+          size: fontSize,
+          font,
+          color: PDFLib.rgb(0.11, 0.31, 0.85),
+        });
+      } else if (item.type === "signature" && item.dataUrl) {
+        const pngImage = await pdfDoc.embedPng(item.dataUrl);
+        const sigW = item.w * width;
+        const sigH = item.h * height;
+        const pdfX = item.x * width;
+        const pdfY = height - item.y * height - sigH;
+        page.drawImage(pngImage, {
+          x: pdfX,
+          y: pdfY,
+          width: sigW,
+          height: sigH,
+        });
+      }
+    }
+  }
+
+  const exportedBytes = await pdfDoc.save();
+  const blob = new Blob([exportedBytes], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = state.originalFileName.replace(/\.pdf$/i, "") + "-edited.pdf";
+  a.click();
+  URL.revokeObjectURL(url);
 });
 
 async function renderPage(pageNumber) {
