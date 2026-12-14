@@ -5,14 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PDF Editor</title>
   <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
   <header class="toolbar">
-    <h1>PDF Editor</h1>
+    <div class="toolbar-group">
+      <h1>PDF Editor</h1>
+      <label class="btn btn-primary" for="fileInput">Open PDF</label>
+      <input type="file" id="fileInput" accept="application/pdf" hidden />
+      <span id="fileName" class="file-name">No file loaded</span>
+    </div>
   </header>
+
   <main class="workspace">
-    <p class="placeholder">Project initialized. PDF viewer coming next.</p>
+    <div id="emptyState" class="empty-state">
+      <p>Select a PDF file to start viewing and editing.</p>
+    </div>
+    <div id="canvasWrapper" class="canvas-wrapper hidden">
+      <canvas id="pdfCanvas"></canvas>
+    </div>
   </main>
+
   <script src="app.js"></script>
 </body>
 </html>

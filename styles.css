@@ -16,7 +16,18 @@ body {
 .toolbar {
   background: #ffffff;
   border-bottom: 1px solid #e5e7eb;
-  padding: 12px 20px;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .toolbar h1 {
@@ -24,14 +35,65 @@ body {
   font-weight: 600;
 }
 
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: #f9fafb;
+}
+
+.btn-primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background: #1d4ed8;
+}
+
+.file-name {
+  font-size: 13px;
+  color: #6b7280;
+}
+
 .workspace {
   flex: 1;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: 24px;
+  overflow: auto;
 }
 
-.placeholder {
+.empty-state {
+  margin: auto;
   color: #6b7280;
+  font-size: 15px;
+}
+
+.canvas-wrapper {
+  position: relative;
+  background: #ffffff;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#pdfCanvas {
+  display: block;
 }
