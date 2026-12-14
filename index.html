@@ -32,6 +32,7 @@
       <button id="toolSelectBtn" class="btn active" data-tool="select" disabled>Select</button>
       <button id="toolTextBtn" class="btn" data-tool="text" disabled>Text</button>
       <button id="toolHighlightBtn" class="btn" data-tool="highlight" disabled>Highlight</button>
+      <button id="signBtn" class="btn" disabled>Sign</button>
       <button id="undoBtn" class="btn" disabled>Undo</button>
     </div>
   </header>
@@ -45,6 +46,20 @@
       <canvas id="overlayCanvas"></canvas>
     </div>
   </main>
+
+  <div id="signatureModal" class="modal hidden">
+    <div class="modal-card">
+      <h2>Draw Signature</h2>
+      <canvas id="signatureCanvas" width="420" height="180"></canvas>
+      <div class="modal-actions">
+        <button id="clearSigBtn" class="btn">Clear</button>
+        <div class="modal-actions-right">
+          <button id="cancelSigBtn" class="btn">Cancel</button>
+          <button id="saveSigBtn" class="btn btn-primary">Insert</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>

@@ -11,6 +11,8 @@ const state = {
   isDrawingHighlight: false,
   highlightStart: null,
   draftHighlight: null,
+  draggingItem: null,
+  dragOffset: { x: 0, y: 0 },
 };
 
 const fileInput = document.getElementById("fileInput");
@@ -31,8 +33,17 @@ const zoomInfoEl = document.getElementById("zoomInfo");
 const toolSelectBtn = document.getElementById("toolSelectBtn");
 const toolTextBtn = document.getElementById("toolTextBtn");
 const toolHighlightBtn = document.getElementById("toolHighlightBtn");
+const signBtn = document.getElementById("signBtn");
 const undoBtn = document.getElementById("undoBtn");
 const toolButtons = [toolSelectBtn, toolTextBtn, toolHighlightBtn];
+
+const signatureModal = document.getElementById("signatureModal");
+const signatureCanvas = document.getElementById("signatureCanvas");
+const sigCtx = signatureCanvas.getContext("2d");
+const clearSigBtn = document.getElementById("clearSigBtn");
+const cancelSigBtn = document.getElementById("cancelSigBtn");
+const saveSigBtn = document.getElementById("saveSigBtn");
+let isSigning = false;
 
 fileInput.addEventListener("change", async (e) => {
   const file = e.target.files[0];
@@ -109,6 +120,15 @@ overlayCanvas.addEventListener("mousedown", (e) => {
   const normX = (e.clientX - rect.left) / rect.width;
   const normY = (e.clientY - rect.top) / rect.height;
 
+  if (state.tool === "select") {
+    const hit = findDraggableAnnotation(normX, normY);
+    if (hit) {
+      state.draggingItem = hit;
+      state.dragOffset = { x: normX - hit.x, y: normY - hit.y };
+    }
+    return;
+  }
+
   if (state.tool === "text") {
     const text = window.prompt("Enter annotation text:");
     if (text && text.trim()) {
@@ -134,10 +154,18 @@ overlayCanvas.addEventListener("mousedown", (e) => {
 });
 
 overlayCanvas.addEventListener("mousemove", (e) => {
-  if (!state.isDrawingHighlight || !state.highlightStart) return;
   const rect = overlayCanvas.getBoundingClientRect();
   const normX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
   const normY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+
+  if (state.draggingItem) {
+    state.draggingItem.x = Math.max(0, Math.min(0.95, normX - state.dragOffset.x));
+    state.draggingItem.y = Math.max(0, Math.min(0.95, normY - state.dragOffset.y));
+    renderOverlay();
+    return;
+  }
+
+  if (!state.isDrawingHighlight || !state.highlightStart) return;
 
   state.draftHighlight = {
     x: Math.min(state.highlightStart.x, normX),
@@ -149,6 +177,7 @@ overlayCanvas.addEventListener("mousemove", (e) => {
 });
 
 window.addEventListener("mouseup", () => {
+  state.draggingItem = null;
   if (!state.isDrawingHighlight) return;
   state.isDrawingHighlight = false;
   if (state.draftHighlight && state.draftHighlight.w > 0.005 && state.draftHighlight.h > 0.005) {
@@ -178,8 +207,80 @@ function updateControls() {
   toolButtons.forEach((btn) => {
     btn.disabled = !hasDoc;
   });
+  signBtn.disabled = !hasDoc;
   undoBtn.disabled = !hasDoc || getPageAnnotations().length === 0;
 }
+
+function findDraggableAnnotation(normX, normY) {
+  const list = getPageAnnotations();
+  for (let i = list.length - 1; i >= 0; i--) {
+    const item = list[i];
+    if (item.type === "signature") {
+      if (normX >= item.x && normX <= item.x + item.w && normY >= item.y && normY <= item.y + item.h) {
+        return item;
+      }
+    } else if (item.type === "text") {
+      if (normX >= item.x && normX <= item.x + 0.2 && normY >= item.y && normY <= item.y + 0.05) {
+        return item;
+      }
+    }
+  }
+  return null;
+}
+
+signBtn.addEventListener("click", () => {
+  sigCtx.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+  signatureModal.classList.remove("hidden");
+});
+
+clearSigBtn.addEventListener("click", () => {
+  sigCtx.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+});
+
+cancelSigBtn.addEventListener("click", () => {
+  signatureModal.classList.add("hidden");
+});
+
+signatureCanvas.addEventListener("mousedown", (e) => {
+  isSigning = true;
+  const rect = signatureCanvas.getBoundingClientRect();
+  sigCtx.beginPath();
+  sigCtx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+  sigCtx.lineWidth = 2.5;
+  sigCtx.lineCap = "round";
+  sigCtx.strokeStyle = "#111827";
+});
+
+signatureCanvas.addEventListener("mousemove", (e) => {
+  if (!isSigning) return;
+  const rect = signatureCanvas.getBoundingClientRect();
+  sigCtx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+  sigCtx.stroke();
+});
+
+window.addEventListener("mouseup", () => {
+  isSigning = false;
+});
+
+saveSigBtn.addEventListener("click", () => {
+  const dataUrl = signatureCanvas.toDataURL("image/png");
+  const img = new Image();
+  img.onload = () => {
+    getPageAnnotations().push({
+      type: "signature",
+      x: 0.35,
+      y: 0.7,
+      w: 0.25,
+      h: 0.11,
+      dataUrl,
+      img,
+    });
+    signatureModal.classList.add("hidden");
+    updateControls();
+    renderOverlay();
+  };
+  img.src = dataUrl;
+});
 
 async function renderPage(pageNumber) {
   if (!state.pdfDoc) return;
@@ -224,6 +325,8 @@ function renderOverlay() {
       overlayCtx.font = `${Math.round(item.fontSize * (state.scale / 1.25))}px system-ui, sans-serif`;
       overlayCtx.textBaseline = "top";
       overlayCtx.fillText(item.text, item.x * width, item.y * height);
+    } else if (item.type === "signature" && item.img) {
+      overlayCtx.drawImage(item.img, item.x * width, item.y * height, item.w * width, item.h * height);
     }
   }
 

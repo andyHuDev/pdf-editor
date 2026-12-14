@@ -130,3 +130,47 @@ body {
 #overlayCanvas.tool-highlight {
   cursor: crosshair;
 }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+
+.modal-card {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 20px;
+  width: 460px;
+  max-width: 92vw;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+}
+
+.modal-card h2 {
+  font-size: 16px;
+  margin-bottom: 12px;
+}
+
+#signatureCanvas {
+  border: 1px dashed #d1d5db;
+  border-radius: 6px;
+  background: #f9fafb;
+  cursor: crosshair;
+  display: block;
+  width: 100%;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+
+.modal-actions-right {
+  display: flex;
+  gap: 8px;
+}
